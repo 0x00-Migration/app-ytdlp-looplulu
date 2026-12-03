@@ -1,8 +1,9 @@
 {
-  "name": "my-app",
+  "name": "ytdlp-looplulu",
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "sh scripts/prepare-ytdlp.sh",
     "dev": "acdev dev",
     "build": "acdev build",
     "check": "acdev check"

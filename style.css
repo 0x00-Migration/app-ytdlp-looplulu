@@ -1,0 +1,18 @@
+:root { font: 16px/1.55 "PingFang SC", "Microsoft YaHei", sans-serif; color: #132622; background: #f4f5ef; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 48px 24px; }
+main { max-width: 720px; margin-inline: auto; }
+h1 { margin: 0 0 30px; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.055em; }
+h2 { margin: 0 0 18px; font-size: 1.25rem; overflow-wrap: anywhere; }
+form, section { padding: 22px; border: 1px solid #c5d2c8; border-radius: 10px; background: #fff; }
+label { display: block; margin-bottom: 8px; font-weight: 650; }
+.input-row { display: flex; flex-wrap: wrap; gap: 8px; }
+input, select, button { font: inherit; border: 1px solid #82988a; border-radius: 6px; padding: 10px 12px; }
+input { flex: 1 1 200px; min-width: 0; }
+select { width: 100%; color: inherit; background: #fff; }
+button { cursor: pointer; }
+button[type="submit"] { background: #164b39; color: #fff; border-color: #164b39; }
+button:disabled { opacity: .6; cursor: wait; }
+#sample { margin-top: 12px; padding: 0; color: #164b39; text-decoration: underline; border: 0; background: none; }
+#status { min-height: 1.55em; }
+:focus-visible { outline: 3px solid #b85b00; outline-offset: 2px; }
