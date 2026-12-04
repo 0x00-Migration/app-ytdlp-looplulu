@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "postinstall": "sh scripts/prepare-ytdlp.sh",
+    "postinstall": "sh scripts/prepare-ytdlp.sh && sh scripts/prepare-ffmpeg.sh",
     "dev": "acdev dev",
     "build": "acdev build",
     "check": "acdev check"

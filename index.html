@@ -22,6 +22,29 @@
       <h2 id="video-title"></h2>
       <label for="formats">可选格式</label>
       <select id="formats"></select>
+      <div class="actions">
+        <button type="button" id="download">下载所选格式</button>
+        <button type="button" id="audio">提取 MP3</button>
+      </div>
+    </section>
+    <section id="transfer" aria-labelledby="transfer-title" hidden>
+      <h2 id="transfer-title">下载进度</h2>
+      <progress id="progress" max="100" aria-label="下载进度"></progress>
+      <p id="transfer-status" role="status"></p>
+    </section>
+    <section id="history" aria-labelledby="history-title">
+      <h2 id="history-title">下载历史</h2>
+      <p id="history-status" role="status">正在读取历史…</p>
+      <ul id="history-items"></ul>
+      <div id="preview" hidden>
+        <h3 id="preview-title"></h3>
+        <video id="video-preview" playsinline preload="metadata" hidden></video>
+        <audio id="audio-preview" preload="metadata" hidden></audio>
+        <div class="actions">
+          <button id="play-preview" type="button">播放</button>
+        </div>
+        <p id="preview-status" role="status"></p>
+      </div>
     </section>
   </main>
   <script type="module" src="./src/main.js"></script>

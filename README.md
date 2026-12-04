@@ -1,8 +1,21 @@
 # 素材下载器 · Star Hunter
 
-本应用把 [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23) 接入 Dopame OS 的图形界面。初版支持解析单条视频的标题与格式。下载进度、MP3 提取与下载历史待完成。
+本应用将 [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23) 迁移到 Dopame OS。应用界面通过同源接口调用随包的 yt-dlp 和 FFmpeg，在本机下载、提取音频并保留历史。
 
-## 开发
+## 验收步骤
+
+打开窗口，点「填入示例链接」。应用自带一段带声音的 MP4，以下四步可离线使用这个示例完成。
+
+| 核心功能 | 操作 | 可见结果 |
+| --- | --- | --- |
+| 解析标题和格式 | 点「解析链接」 | 显示「内置示例视频」和可选 MP4 格式 |
+| 选格式下载和进度 | 点「下载所选格式」 | 出现进度条，完成后 MP4 加入历史。内置示例很短，进度可能迅速到达 100%。使用较大的、自己有权使用的视频链接可观察中间百分比 |
+| 提取音频 | 点「提取 MP3」 | 下载历史新增一条 MP3 |
+| 从历史打开文件 | 关闭后重开窗口，在历史里点「打开文件」 | MP4 显示视频播放器，MP3 显示音频播放器。需要取出文件时点「保存副本」 |
+
+外部链接由 yt-dlp 解析，须联网。是否支持特定网站取决于上游版本以及网站的访问条件。
+
+## 开发与打包
 
 安装 [acdev](https://docs.dopame.ai/zh/start/install/) 后，在项目目录执行：
 
@@ -11,6 +24,10 @@ bun install --frozen-lockfile
 acdev dev
 ```
 
-打开窗口，点「填入示例链接」，再点「解析链接」。应用应显示视频标题与 MP4 格式。也可以粘贴自己有权使用的视频链接。
+检查和构建使用 `acdev check --platform linux` 与 `acdev build`。安装依赖时会下载、校验并放入当前平台的可执行文件。请在 Linux x86_64 上构建参赛包。下载文件和历史写入 Dopame 提供的应用数据目录。
 
-依赖安装时会下载并校验当前平台对应的固定版本 yt-dlp，再将它和上游许可证一起放入应用包。上游源代码见 [yt-dlp](https://github.com/yt-dlp/yt-dlp/tree/2026.11.23)。开发使用 Codex 辅助。
+## 上游与许可证
+
+- yt-dlp 上游源码采用 [Unlicense](https://github.com/yt-dlp/yt-dlp/blob/2026.11.23/LICENSE)，其独立发行件也包含其他组件的许可证。本应用随包保留上游许可和第三方声明。
+- FFmpeg 与 FFprobe 使用 [ffmpeg-static b6.1.1](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1) 提供的 FFmpeg 6.1.1 构建。包内保留各平台上游许可证和构建说明。源码见 [FFmpeg 6.1.1](https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz)，构建来源见发行说明和随包的 `ffmpeg.README`。
+- 内置样例由 FFmpeg 的测试图案与正弦波生成。开发使用 Codex 辅助。

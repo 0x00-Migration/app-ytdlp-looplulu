@@ -16,3 +16,18 @@ button:disabled { opacity: .6; cursor: wait; }
 #sample { margin-top: 12px; padding: 0; color: #164b39; text-decoration: underline; border: 0; background: none; }
 #status { min-height: 1.55em; }
 :focus-visible { outline: 3px solid #b85b00; outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#download { background: #164b39; color: #fff; border-color: #164b39; }
+#transfer, #history { margin-top: 14px; }
+progress { width: 100%; accent-color: #164b39; }
+#transfer-status { margin: 6px 0 0; }
+#history-status:empty { display: none; }
+#history-items { margin: 0; padding: 0; list-style: none; }
+#history-items li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; }
+#history-items li + li { border-top: 1px solid #dce6dd; }
+#history-items li > span { flex: 1 1 190px; overflow-wrap: anywhere; }
+#history-items a { color: #164b39; text-underline-offset: 3px; }
+#preview { margin-top: 18px; }
+#preview-title { font-size: 1rem; }
+#preview video { width: 100%; max-height: 360px; background: #132622; }
+#preview audio { width: 100%; }
