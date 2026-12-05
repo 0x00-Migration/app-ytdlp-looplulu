@@ -59,6 +59,15 @@
         </div>
       </div>
     </section>
+    <details id="preferences">
+      <summary>下载设置</summary>
+      <label for="preferred-format">默认视频格式</label>
+      <select id="preferred-format" disabled>
+        <option value="auto">按视频提供的顺序</option>
+        <option value="mp4">优先有声音的 MP4</option>
+      </select>
+      <p id="preference-status" role="status"></p>
+    </details>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>

@@ -194,3 +194,24 @@ export async function saveBookmark(id, bookmark) {
     await rm(temp, { force: true }).catch(() => {})
   }
 }
+
+export async function preferredFormat() {
+  try {
+    return await readFile(join(dirname(library), 'preferred-format'), 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return 'auto'
+    throw error
+  }
+}
+
+export async function savePreferredFormat(format) {
+  const dataDir = dirname(library)
+  const temp = join(dataDir, 'preferred-format-' + randomUUID())
+  await mkdir(dataDir, { recursive: true })
+  try {
+    await writeFile(temp, format, { flag: 'wx' })
+    await rename(temp, join(dataDir, 'preferred-format'))
+  } finally {
+    await rm(temp, { force: true }).catch(() => {})
+  }
+}

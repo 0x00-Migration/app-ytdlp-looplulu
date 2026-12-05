@@ -26,11 +26,14 @@ const bookmarkNote = document.querySelector('#bookmark-note')
 const bookmarkButton = bookmarkForm.querySelector('button')
 const bookmarkStatus = document.querySelector('#bookmark-status')
 const bookmarkList = document.querySelector('#bookmark-list')
+const preferred = document.querySelector('#preferred-format')
+const preferenceStatus = document.querySelector('#preference-status')
 
 let inspected
 let active = false
 let currentPlayer
 let currentItem
+let preference = 'auto'
 
 async function getJson(url, body, signal) {
   const options = body === undefined ? undefined : {
@@ -81,6 +84,10 @@ form.addEventListener('submit', async (event) => {
     inspected = { url, title: data.title }
     title.textContent = data.title
     formats.replaceChildren(...data.formats.map((format) => new Option(format.label, format.id)))
+    if (preference === 'mp4') {
+      const bestMp4 = data.formats.find(({ label }) => label.startsWith('MP4') && !/仅画面|仅音频/.test(label))
+      if (bestMp4) formats.value = bestMp4.id
+    }
     result.hidden = false
     status.textContent = '解析完成，共 ' + data.formats.length + ' 种格式。'
   } catch (error) {
@@ -307,4 +314,28 @@ async function refreshHistory() {
     historyStatus.textContent = '无法读取下载历史，请重开窗口后再试。'
   }
 }
+async function loadPreferences() {
+  try {
+    const { format } = await getJson('/api/preferences')
+    preference = preferred.value = format
+  } catch {
+    preferenceStatus.textContent = '无法读取下载设置。'
+  } finally {
+    preferred.disabled = false
+  }
+}
+preferred.addEventListener('change', async () => {
+  preferred.disabled = true
+  try {
+    const { format } = await getJson('/api/preferences', { format: preferred.value })
+    preference = format
+    preferenceStatus.textContent = '设置已保存。'
+  } catch {
+    preferred.value = preference
+    preferenceStatus.textContent = '无法保存下载设置。'
+  } finally {
+    preferred.disabled = false
+  }
+})
+void loadPreferences()
 void refreshHistory()

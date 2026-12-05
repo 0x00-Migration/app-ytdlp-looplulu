@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { extname } from 'node:path'
-import { findItem, findJob, formatSelectionPattern, idPattern, inspect, listBookmarks, listItems, parseUrl, saveBookmark, startDownload } from './media.js'
+import { findItem, findJob, formatSelectionPattern, idPattern, inspect, listBookmarks, listItems, parseUrl, preferredFormat, saveBookmark, savePreferredFormat, startDownload } from './media.js'
 
 const types = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
@@ -86,6 +86,16 @@ export default {
       }
       if (request.method === 'GET' && path === '/api/history') {
         return Response.json({ items: await listItems() })
+      }
+      if (path === '/api/preferences') {
+        if (request.method === 'GET') return Response.json({ format: await preferredFormat() })
+        if (request.method === 'POST') {
+          if (request.headers.get('content-type') !== 'application/json') return failure(415, '此操作需要 JSON 请求。')
+          const input = await request.json().catch(() => null)
+          if (!['auto', 'mp4'].includes(input?.format)) return failure(400, '请选择有效的默认格式。')
+          await savePreferredFormat(input.format)
+          return Response.json({ format: input.format })
+        }
       }
       const [, api, resource, id, extra] = path.split('/')
       if (api === 'api' && !extra && idPattern.test(id ?? '')) {

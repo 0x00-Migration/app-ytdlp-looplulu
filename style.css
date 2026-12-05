@@ -38,3 +38,7 @@ progress { width: 100%; accent-color: #164b39; }
 #bookmark-list { padding: 0; list-style: none; }
 #bookmark-list li + li { margin-top: 6px; }
 #bookmark-list button { text-align: left; overflow-wrap: anywhere; }
+#preferences { margin-top: 14px; }
+#preferences label { margin-top: 10px; }
+#preferences summary { cursor: pointer; }
+#preference-status:empty { display: none; }
