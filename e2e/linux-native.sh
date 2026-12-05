@@ -17,15 +17,11 @@ start() {
   cat "$RUNNER_TEMP/dopame-runtime.log"
   return 1
 }
-find_button() {
-  acdev inspect --offscreen --find "$1" | sed -nE 's/.*- button ".*" \[([[:alnum:].]+)\].*/\1/p' | head -1
-}
 click() {
-  local ref
-  ref=$(find_button "$1")
-  test -n "$ref"
-  acdev act "$ref" focus >/dev/null
-  acdev act "$ref" key enter >/dev/null
+  local label
+  label=$(jq -cn --arg name "$1" '$name')
+  acdev inspect --offscreen --find "$1"
+  test "$(acdev eval ytdlp-looplulu "(() => { const b = Array.from(document.querySelectorAll('button')).find(el => el.getClientRects().length && !el.disabled && (el.getAttribute('aria-label') || el.textContent.trim()) === $label); if (!b) return false; b.click(); return true; })()")" = true
 }
 see() {
   for i in $(seq 1 25); do
