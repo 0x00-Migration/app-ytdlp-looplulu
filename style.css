@@ -31,3 +31,10 @@ progress { width: 100%; accent-color: #164b39; }
 #preview-title { font-size: 1rem; }
 #preview video { width: 100%; max-height: 360px; background: #132622; }
 #preview audio { width: 100%; }
+#bookmarks { margin-top: 16px; }
+#play-position { width: 100%; padding: 0; accent-color: #164b39; }
+#bookmark-form { padding: 0; border: 0; margin-top: 12px; }
+#bookmark-status:empty, #bookmark-list:empty { display: none; }
+#bookmark-list { padding: 0; list-style: none; }
+#bookmark-list li + li { margin-top: 6px; }
+#bookmark-list button { text-align: left; overflow-wrap: anywhere; }

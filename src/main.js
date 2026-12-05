@@ -19,10 +19,18 @@ const previewStatus = document.querySelector('#preview-status')
 const player = document.querySelector('#video-preview')
 const playerAudio = document.querySelector('#audio-preview')
 const play = document.querySelector('#play-preview')
+const bookmarks = document.querySelector('#bookmarks')
+const position = document.querySelector('#play-position')
+const bookmarkForm = document.querySelector('#bookmark-form')
+const bookmarkNote = document.querySelector('#bookmark-note')
+const bookmarkButton = bookmarkForm.querySelector('button')
+const bookmarkStatus = document.querySelector('#bookmark-status')
+const bookmarkList = document.querySelector('#bookmark-list')
 
 let inspected
 let active = false
 let currentPlayer
+let currentItem
 
 async function getJson(url, body, signal) {
   const options = body === undefined ? undefined : {
@@ -146,6 +154,7 @@ void import(/* @vite-ignore */ actionsModule).then(({ actions }) => {
 
 function openPreview(item) {
   currentPlayer = null
+  currentItem = item
   for (const media of [player, playerAudio]) {
     media.pause()
     media.removeAttribute('src')
@@ -159,11 +168,76 @@ function openPreview(item) {
   currentPlayer = target
   target.src = '/api/file/' + item.id
   if (target === player) target.hidden = false
+  bookmarks.hidden = target !== player
+  position.disabled = bookmarkButton.disabled = true
+  position.value = 0
+  bookmarkNote.value = bookmarkStatus.textContent = ''
+  bookmarkList.replaceChildren()
+  if (target === player) void refreshBookmarks(item)
   play.disabled = false
   play.textContent = '播放'
   previewTitle.tabIndex = -1
   previewTitle.focus()
 }
+
+function timeLabel(seconds) {
+  const total = Math.floor(seconds)
+  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0')
+}
+
+async function refreshBookmarks(item) {
+  try {
+    const { items } = await getJson('/api/bookmarks/' + item.id)
+    if (item !== currentItem) return
+    bookmarkList.replaceChildren(...items.map(({ seconds, note }) => {
+      const row = document.createElement('li')
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = timeLabel(seconds) + ' · ' + note
+      button.addEventListener('click', () => {
+        if (currentPlayer === player && Number.isFinite(player.duration)) {
+          player.currentTime = Math.min(seconds, player.duration)
+        }
+      })
+      row.append(button)
+      return row
+    }))
+  } catch {
+    if (item === currentItem) bookmarkStatus.textContent = '无法读取片段书签。'
+  }
+}
+
+player.addEventListener('loadedmetadata', () => {
+  if (currentPlayer !== player || !Number.isFinite(player.duration)) return
+  position.max = player.duration
+  position.disabled = bookmarkButton.disabled = false
+})
+player.addEventListener('timeupdate', () => {
+  if (currentPlayer !== player || position.disabled) return
+  position.value = player.currentTime
+  position.setAttribute('aria-valuetext', timeLabel(player.currentTime))
+})
+position.addEventListener('input', () => {
+  player.currentTime = Number(position.value)
+})
+bookmarkForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const item = currentItem
+  const note = bookmarkNote.value.trim()
+  if (currentPlayer !== player || bookmarkButton.disabled || !note) return
+  bookmarkButton.disabled = true
+  try {
+    await getJson('/api/bookmarks/' + item.id, { seconds: player.currentTime, note })
+    if (item !== currentItem) return
+    bookmarkNote.value = ''
+    bookmarkStatus.textContent = '片段书签已保存。'
+    await refreshBookmarks(item)
+  } catch (error) {
+    if (item === currentItem) bookmarkStatus.textContent = error.message
+  } finally {
+    if (item === currentItem) bookmarkButton.disabled = false
+  }
+})
 play.addEventListener('click', async () => {
   const target = currentPlayer
   if (!target) return

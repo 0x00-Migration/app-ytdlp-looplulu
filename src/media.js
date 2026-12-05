@@ -18,6 +18,7 @@ const ffmpegDir = dirname(executable)
 const library = join(process.env.ACDE_APP_DATA || join(homedir(), '.local', 'share', 'ytdlp-looplulu'), 'downloads')
 const common = ['--ignore-config', '--no-playlist', '--playlist-items', '1', '--no-cache-dir', '--socket-timeout', '15']
 const sample = 'http://acde.local/sample.mp4'
+const progressSample = 'http://acde.local/sample-progress.mp4'
 const filePattern = /^media\.([a-z0-9]{1,12})$/i
 export const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 export const formatSelectionPattern = /^[\w.-]{1,128}(?:\+[\w.-]{1,128})?$/
@@ -25,7 +26,7 @@ export const formatSelectionPattern = /^[\w.-]{1,128}(?:\+[\w.-]{1,128})?$/
 let latestJob
 
 function sourceArgs(url) {
-  if (url === sample) {
+  if (url === sample || url === progressSample) {
     return ['--enable-file-urls', '--', new URL('sample.mp4', assets).href]
   }
   return ['--', url]
@@ -68,7 +69,8 @@ export async function inspect(url) {
         format.format_id,
       ].filter(Boolean).join(' · '),
     }))
-  return { title: url === sample ? '内置示例视频' : video.title, formats: [...withSound, ...formats] }
+  const title = url === sample ? '内置示例视频' : url === progressSample ? '下载进度示例' : video.title
+  return { title, formats: [...withSound, ...formats] }
 }
 
 function downloadProcess(args, onLine) {
@@ -93,6 +95,7 @@ async function finishDownload(job, { url, title, format, audio }) {
     await mkdir(folder, { recursive: true })
     await downloadProcess([
       ...common, '--ffmpeg-location', ffmpegDir, '--no-simulate', '--newline', '--progress',
+      ...(url === progressSample ? ['--limit-rate', '64K'] : []),
       '--progress-delta', '0.2',
       '--progress-template', 'download:PROGRESS|%(info.format_id)s|%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s',
       '--print', 'after_move:RESULT|%(filepath)s',
@@ -166,4 +169,28 @@ export async function listItems() {
   const saved = await Promise.all(folders.map(findItem))
   return saved.filter(Boolean).map(({ item }) => item)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function listBookmarks(id) {
+  const folder = join(library, id, 'bookmarks')
+  const files = await readdir(folder).catch((error) => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const bookmarks = await Promise.all(files.filter((name) => name.endsWith('.json'))
+    .map(async (name) => JSON.parse(await readFile(join(folder, name), 'utf8'))))
+  return bookmarks.sort((a, b) => a.seconds - b.seconds)
+}
+
+export async function saveBookmark(id, bookmark) {
+  const folder = join(library, id, 'bookmarks')
+  const name = randomUUID()
+  const temp = join(folder, name + '.tmp')
+  await mkdir(folder, { recursive: true })
+  try {
+    await writeFile(temp, JSON.stringify(bookmark), { flag: 'wx' })
+    await rename(temp, join(folder, name + '.json'))
+  } finally {
+    await rm(temp, { force: true }).catch(() => {})
+  }
 }

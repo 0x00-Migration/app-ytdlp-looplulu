@@ -44,6 +44,19 @@
           <button id="play-preview" type="button">播放</button>
         </div>
         <p id="preview-status" role="status"></p>
+        <div id="bookmarks" hidden>
+          <label for="play-position">播放位置</label>
+          <input id="play-position" type="range" min="0" max="0" step="0.1" value="0" disabled>
+          <form id="bookmark-form">
+            <label for="bookmark-note">片段备注</label>
+            <div class="input-row">
+              <input id="bookmark-note" maxlength="120" required>
+              <button type="submit" disabled>标记当前位置</button>
+            </div>
+          </form>
+          <p id="bookmark-status" role="status"></p>
+          <ul id="bookmark-list" aria-label="片段书签"></ul>
+        </div>
       </div>
     </section>
   </main>

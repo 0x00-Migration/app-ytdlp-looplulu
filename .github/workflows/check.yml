@@ -32,6 +32,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: acdev check --platform linux
       - run: acdev build
+      - name: Verify offline progress and saved bookmarks
+        env:
+          ACDE_APP_DATA: ${{ runner.temp }}/ytdlp-acceptance
+        run: |
+          bun e2e/acceptance.mjs
+          bun e2e/acceptance.mjs reopen
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ github.sha }}

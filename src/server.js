@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { extname } from 'node:path'
-import { findItem, findJob, formatSelectionPattern, idPattern, inspect, listItems, parseUrl, startDownload } from './media.js'
+import { findItem, findJob, formatSelectionPattern, idPattern, inspect, listBookmarks, listItems, parseUrl, saveBookmark, startDownload } from './media.js'
 
 const types = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
@@ -89,6 +89,24 @@ export default {
       }
       const [, api, resource, id, extra] = path.split('/')
       if (api === 'api' && !extra && idPattern.test(id ?? '')) {
+        if (resource === 'bookmarks' && ['GET', 'POST'].includes(request.method)) {
+          const found = await findItem(id)
+          if (!found || !types[extname(found.item.name)]?.startsWith('video/')) {
+            return failure(404, '没有找到可添加书签的视频。')
+          }
+          if (request.method === 'GET') return Response.json({ items: await listBookmarks(id) })
+          if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+            return failure(415, '此操作需要 JSON 请求。')
+          }
+          const input = await request.json().catch(() => null)
+          const note = typeof input?.note === 'string' ? input.note.trim() : ''
+          const seconds = input?.seconds
+          if (!Number.isFinite(seconds) || seconds < 0 || !note || note.length > 120) {
+            return failure(400, '请输入有效的播放位置和 120 字以内的备注。')
+          }
+          await saveBookmark(id, { seconds, note })
+          return Response.json({ ok: true }, { status: 201 })
+        }
         if (resource === 'job' && request.method === 'GET') {
           const job = findJob(id)
           return job ? Response.json(job) : failure(404, '下载任务已结束或应用已重启，请刷新历史记录。')
