@@ -20,6 +20,7 @@ const common = ['--ignore-config', '--no-playlist', '--playlist-items', '1', '--
 const sample = 'http://acde.local/sample.mp4'
 const filePattern = /^media\.([a-z0-9]{1,12})$/i
 export const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+export const formatSelectionPattern = /^[\w.-]{1,128}(?:\+[\w.-]{1,128})?$/
 
 let latestJob
 
@@ -44,8 +45,19 @@ export async function inspect(url) {
     ...common, '--dump-single-json', ...sourceArgs(url),
   ], { timeout: 45_000, maxBuffer: 8 * 1024 * 1024 })
   const video = JSON.parse(stdout)
-  const formats = (video.formats ?? [])
+  const available = (video.formats ?? [])
     .filter((format) => format.format_id && format.ext && format.protocol !== 'mhtml' && !format.has_drm)
+  const audio = available.findLast((format) => format.vcodec === 'none' && format.ext === 'm4a')
+    ?? available.findLast((format) => format.vcodec === 'none' && format.ext === 'mp4')
+  const withSound = audio ? available
+    .filter((format) => format.ext === 'mp4' && format.vcodec && format.vcodec !== 'none' && format.acodec === 'none')
+    .map((format) => {
+      const id = format.format_id + '+' + audio.format_id
+      const resolution = format.height ? format.height + 'p' : format.resolution
+      return { id, label: ['MP4', resolution, '含声音', id].filter(Boolean).join(' · ') }
+    })
+    .filter((format) => formatSelectionPattern.test(format.id)) : []
+  const formats = available
     .map((format) => ({
       id: format.format_id,
       label: [
@@ -56,7 +68,7 @@ export async function inspect(url) {
         format.format_id,
       ].filter(Boolean).join(' · '),
     }))
-  return { title: url === sample ? '内置示例视频' : video.title, formats }
+  return { title: url === sample ? '内置示例视频' : video.title, formats: [...withSound, ...formats] }
 }
 
 function downloadProcess(args, onLine) {
@@ -71,30 +83,38 @@ function downloadProcess(args, onLine) {
 
 async function finishDownload(job, { url, title, format, audio }) {
   const folder = join(library, job.id)
+  const tracks = audio ? [] : format.split('+')
   const mode = audio
     ? ['-f', 'bestaudio/best', '--extract-audio', '--audio-format', 'mp3']
     : ['-f', format]
+  if (tracks.length === 2) mode.push('--merge-output-format', 'mp4')
   let name = ''
   try {
     await mkdir(folder, { recursive: true })
     await downloadProcess([
       ...common, '--ffmpeg-location', ffmpegDir, '--no-simulate', '--newline', '--progress',
       '--progress-delta', '0.2',
-      '--progress-template', 'download:PROGRESS|%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s',
+      '--progress-template', 'download:PROGRESS|%(info.format_id)s|%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s',
       '--print', 'after_move:RESULT|%(filepath)s',
       '-o', join(folder, 'media.%(ext)s'), ...mode, ...sourceArgs(url),
     ], (line) => {
       if (line.startsWith('PROGRESS|')) {
-        const [, received, total] = line.split('|').map(Number)
-        if (Number.isFinite(received)) job.received = received
-        if (total > 0 && Number.isFinite(received)) {
-          job.percent = Math.min(99, Math.floor(received / total * 100))
+        const [, formatId, receivedText, totalText] = line.split('|')
+        const received = Number(receivedText)
+        const total = Number(totalText)
+        if (Number.isFinite(received)) job.received = Math.max(job.received, received)
+        const track = tracks.length === 2 ? tracks.indexOf(formatId) : 0
+        if (track >= 0 && total > 0 && Number.isFinite(received)) {
+          const fraction = (track + Math.min(1, received / total)) / Math.max(1, tracks.length)
+          job.percent = Math.max(job.percent ?? 0, Math.min(99, Math.floor(fraction * 100)))
         }
       } else if (line.startsWith('RESULT|')) {
         name = basename(line.slice(7).trim())
       }
     })
-    if (!filePattern.test(name) || (audio && name !== 'media.mp3')) throw new Error('Missing output')
+    if (!filePattern.test(name) || (audio && name !== 'media.mp3') || (tracks.length === 2 && name !== 'media.mp4')) {
+      throw new Error('Missing output')
+    }
     const output = await stat(join(folder, name))
     if (!output.isFile() || output.size === 0) throw new Error('Empty output')
     const item = { id: job.id, title, name, bytes: output.size, createdAt: new Date().toISOString() }

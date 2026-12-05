@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { extname } from 'node:path'
-import { findItem, findJob, idPattern, inspect, listItems, parseUrl, startDownload } from './media.js'
+import { findItem, findJob, formatSelectionPattern, idPattern, inspect, listItems, parseUrl, startDownload } from './media.js'
 
 const types = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
@@ -77,7 +77,7 @@ export default {
 
         const audio = input.audio === true
         const format = input.format
-        if (!audio && (typeof format !== 'string' || !/^[\w.-]{1,128}$/.test(format))) {
+        if (!audio && (typeof format !== 'string' || !formatSelectionPattern.test(format))) {
           return failure(400, '请选择有效的视频格式。')
         }
         const title = typeof input.title === 'string' ? input.title.trim().slice(0, 160) : ''
