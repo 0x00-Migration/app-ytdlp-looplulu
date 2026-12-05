@@ -42,10 +42,15 @@ jobs:
         env:
           ACDE_APP_DATA: ${{ runner.temp }}/online-media
         run: bun e2e/linux-smoke.mjs online
-      - name: Native Linux UI and actions
+      - name: Linux runtime dependencies
         if: ${{ !cancelled() }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libgstreamer-plugins-base1.0-0 libgstreamer-gl1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav mesa-vulkan-drivers libegl1 libgbm1 libxkbcommon0
           acdev doctor || true
-          bash e2e/linux-native.sh
+      - name: Native Linux direct actions
+        if: ${{ !cancelled() }}
+        run: bash e2e/linux-native.sh actions
+      - name: Native Linux named controls and restart
+        if: ${{ !cancelled() }}
+        run: bash e2e/linux-native.sh

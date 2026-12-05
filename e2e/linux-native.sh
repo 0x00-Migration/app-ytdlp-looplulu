@@ -24,7 +24,8 @@ click() {
   local ref
   ref=$(find_button "$1")
   test -n "$ref"
-  acdev act "$ref" click >/dev/null
+  acdev act "$ref" focus >/dev/null
+  acdev act "$ref" key enter >/dev/null
 }
 see() {
   for i in $(seq 1 25); do
@@ -36,9 +37,21 @@ see() {
   return 1
 }
 start
+if [[ "${1:-}" == actions ]]; then
+  url=http://acde.local/sample.mp4
+  acdev action ytdlp-looplulu inspect_video "{\"url\":\"$url\"}" | jq -e '.ok and (.output.formats | length > 0)'
+  acdev action ytdlp-looplulu download_video "{\"url\":\"$url\",\"format\":\"mp4\",\"title\":\"直调视频验收\"}" | jq -e '.ok and (.output.id | length > 0)'
+  acdev action ytdlp-looplulu extract_mp3 "{\"url\":\"$url\",\"title\":\"直调音频验收\"}" | jq -e '.ok and (.output.id | length > 0)'
+  see '打开文件 直调视频验收'
+  see '打开文件 直调音频验收'
+  exit
+fi
 click '填入示例链接'
 click '解析链接'
 see '可选格式'
+format_ref=$(acdev inspect --offscreen --find '可选格式' | sed -nE 's/.*- combobox .*\[([[:alnum:].]+)\].*/\1/p' | head -1)
+test -n "$format_ref"
+acdev act "$format_ref" select mp4
 click '下载所选格式'
 see '下载完成，已保存到下载历史。'
 click '提取 MP3'
@@ -55,9 +68,3 @@ for format in MP4 MP3; do
   test "$(acdev eval ytdlp-looplulu "document.querySelector('$element').currentTime > 0")" = true
   click '暂停'
 done
-url=http://acde.local/sample.mp4
-acdev action ytdlp-looplulu inspect_video "{\"url\":\"$url\"}" | jq -e '.ok and (.output.formats | length > 0)'
-acdev action ytdlp-looplulu download_video "{\"url\":\"$url\",\"format\":\"mp4\",\"title\":\"直调视频验收\"}" | jq -e '.ok and (.output.id | length > 0)'
-acdev action ytdlp-looplulu extract_mp3 "{\"url\":\"$url\",\"title\":\"直调音频验收\"}" | jq -e '.ok and (.output.id | length > 0)'
-see '打开文件 直调视频验收'
-see '打开文件 直调音频验收'
