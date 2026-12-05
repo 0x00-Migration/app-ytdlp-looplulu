@@ -21,6 +21,24 @@
 
 界面会显示下载结果和文件类型。历史中的两个按钮分别叫「打开文件 内置示例视频 · MP4」和「打开文件 内置示例视频 · MP3」；播放开始后，「播放」会变成「暂停」。若列表在首屏下方，向下滚动到「下载历史」。
 
+### 总管 AI 直接调用
+
+使用 acdev 1.2.3 或更新版本构建。下列操作使用和界面相同的下载服务，输出文件也出现在「下载历史」。
+
+| 操作 | 输入 | 结果 |
+| --- | --- | --- |
+| `inspect_video` | 视频链接 | 标题和格式 ID |
+| `download_video` | 链接、标题、格式 ID | 下载进度及历史记录 ID |
+| `extract_mp3` | 链接、标题 | 下载进度及 MP3 的历史记录 ID |
+
+打开 `acdev dev` 后，可另开终端验证。内置示例支持离线测试。
+
+```sh
+acdev action ytdlp-looplulu inspect_video '{"url":"http://acde.local/sample.mp4"}'
+acdev action ytdlp-looplulu download_video '{"url":"http://acde.local/sample.mp4","format":"mp4","title":"内置示例视频"}'
+acdev action ytdlp-looplulu extract_mp3 '{"url":"http://acde.local/sample.mp4","title":"内置示例视频"}'
+```
+
 ## 开发与打包
 
 安装 [acdev](https://docs.dopame.ai/zh/start/install/) 后，在项目目录执行：

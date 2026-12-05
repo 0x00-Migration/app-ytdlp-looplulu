@@ -24,14 +24,29 @@ let inspected
 let active = false
 let currentPlayer
 
-async function getJson(url, body) {
+async function getJson(url, body, signal) {
   const options = body === undefined ? undefined : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }
-  const response = await fetch(url, options)
+  const response = await fetch(url, { ...options, signal })
   const data = await response.json()
   if (!response.ok) throw new Error(data.error)
   return data
+}
+
+async function downloadFile(request, onProgress, signal) {
+  const { id } = await getJson('/api/download', request, signal)
+  for (;;) {
+    const job = await getJson('/api/job/' + id, undefined, signal)
+    if (job.state === 'error') throw new Error(job.error)
+    if (job.state === 'done') return { id }
+    let text = '正在准备下载…'
+    if (job.percent === 99) text = '文件已下载，正在处理…'
+    else if (job.percent !== null) text = '已下载 ' + job.percent + '%'
+    else if (job.received > 0) text = '已下载 ' + (job.received / 1024).toFixed(0) + ' KB'
+    onProgress(job.percent, text)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  }
 }
 
 function resetResult() {
@@ -75,28 +90,15 @@ async function runDownload(audioOnly) {
   progress.removeAttribute('value')
   transferStatus.textContent = '正在准备下载…'
   try {
-    const { id } = await getJson('/api/download', {
+    await downloadFile({
       ...inspected, format: formats.value, audio: audioOnly,
+    }, (percent, text) => {
+      if (percent !== null) progress.value = percent
+      transferStatus.textContent = text
     })
-    for (;;) {
-      const job = await getJson('/api/job/' + id)
-      if (job.state === 'error') throw new Error(job.error)
-      if (job.state === 'done') {
-        progress.value = 100
-        transferStatus.textContent = audioOnly ? 'MP3 已保存到下载历史。' : '下载完成，已保存到下载历史。'
-        await refreshHistory()
-        break
-      }
-      if (job.percent !== null) progress.value = job.percent
-      if (job.percent === 99) {
-        transferStatus.textContent = '文件已下载，正在处理…'
-      } else if (job.percent !== null) {
-        transferStatus.textContent = '已下载 ' + job.percent + '%'
-      } else if (job.received > 0) {
-        transferStatus.textContent = '已下载 ' + (job.received / 1024).toFixed(0) + ' KB'
-      }
-      await new Promise((resolve) => setTimeout(resolve, 300))
-    }
+    progress.value = 100
+    transferStatus.textContent = audioOnly ? 'MP3 已保存到下载历史。' : '下载完成，已保存到下载历史。'
+    await refreshHistory()
   } catch (error) {
     progress.hidden = true
     transferStatus.textContent = error instanceof TypeError ? '无法读取进度，请查看下载历史。' : error.message
@@ -106,6 +108,41 @@ async function runDownload(audioOnly) {
 }
 download.addEventListener('click', () => void runDownload(false))
 audio.addEventListener('click', () => void runDownload(true))
+
+function actionHandler(required, run) {
+  return async (args, call) => {
+    if (required.some((name) => typeof args?.[name] !== 'string' || !args[name].trim())) {
+      return { error: { code: 'bad_args', message: '请提供 ' + required.join('、') + '。' } }
+    }
+    try {
+      return { ok: true, output: await run(args, call) }
+    } catch (error) {
+      return { error: { code: 'failed', message: error.message } }
+    }
+  }
+}
+
+async function downloadFromAction(input, call) {
+  const output = await downloadFile(input, (percent, text) => {
+    call.progress((percent ?? 0) / 100, text)
+  }, call.signal)
+  await refreshHistory()
+  return output
+}
+
+// Older runtimes and the browser preview can still use all on-screen controls.
+const actionsModule = 'acde:actions'
+void import(/* @vite-ignore */ actionsModule).then(({ actions }) => {
+  actions.handle('inspect_video', actionHandler(['url'], ({ url }, call) => {
+    return getJson('/api/inspect', { url }, call.signal)
+  }))
+  actions.handle('download_video', actionHandler(['url', 'format', 'title'], ({ url, format, title }, call) => {
+    return downloadFromAction({ url, title, format, audio: false }, call)
+  }))
+  actions.handle('extract_mp3', actionHandler(['url', 'title'], ({ url, title }, call) => {
+    return downloadFromAction({ url, title, audio: true }, call)
+  }))
+}, () => {})
 
 function openPreview(item) {
   currentPlayer = null

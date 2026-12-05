@@ -11,6 +11,61 @@
   "icon": "application-x-executable",
   "entry": "index.html",
   "backend": { "entry": "src/server.js" },
+  "actions": [
+    {
+      "name": "inspect_video",
+      "description": "解析视频链接，返回标题和可用格式。用 http://acde.local/sample.mp4 可测试内置示例。",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "url": { "type": "string", "description": "HTTP 或 HTTPS 视频链接" } },
+        "required": ["url"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "formats": { "type": "array", "items": { "type": "object", "properties": {
+            "id": { "type": "string" }, "label": { "type": "string" }
+          } } }
+        }
+      }
+    },
+    {
+      "name": "download_video",
+      "description": "按解析得到的格式 ID 下载视频。返回历史记录 ID，下载完成后可在应用内打开文件。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "description": "原视频链接" },
+          "format": { "type": "string", "description": "解析操作返回的格式 ID" },
+          "title": { "type": "string", "description": "解析得到的视频标题，用于下载历史" }
+        },
+        "required": ["url", "format", "title"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } }
+      },
+      "longRunning": true
+    },
+    {
+      "name": "extract_mp3",
+      "description": "从视频提取 MP3 音频。返回历史记录 ID，转码完成后可在应用内播放。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "description": "原视频链接" },
+          "title": { "type": "string", "description": "解析得到的视频标题，用于下载历史" }
+        },
+        "required": ["url", "title"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } }
+      },
+      "longRunning": true
+    }
+  ],
   // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
   // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
   // "fs": { "roots": ["documents"] }

@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
-const builtAssets = new URL('../web/', import.meta.url)
-const assets = existsSync(new URL('vendor/yt-dlp', builtAssets))
-  ? builtAssets : new URL('../public/', import.meta.url)
+const assets = ['../web/', '../../web/', '../public/']
+  .map((path) => new URL(path, import.meta.url))
+  .find((path) => existsSync(new URL('vendor/yt-dlp', path)))
+  ?? new URL('../public/', import.meta.url)
 const executable = fileURLToPath(new URL('vendor/yt-dlp', assets))
 const ffmpegDir = dirname(executable)
 const library = join(process.env.ACDE_APP_DATA || join(homedir(), '.local', 'share', 'ytdlp-looplulu'), 'downloads')

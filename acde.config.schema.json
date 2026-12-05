@@ -212,6 +212,11 @@
             }
           }
         },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" },
+          "description": "Operations registered by the app through acde:actions"
+        },
         "mimeTypes": {
           "type": "array",
           "items": {
@@ -573,6 +578,22 @@
     }
   ],
   "$defs": {
+    "action": {
+      "type": "object",
+      "required": ["name", "description", "inputSchema"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "description": { "type": "string", "minLength": 1 },
+        "inputSchema": { "$ref": "#/$defs/actionObjectSchema" },
+        "outputSchema": { "$ref": "#/$defs/actionObjectSchema" },
+        "longRunning": { "type": "boolean" }
+      }
+    },
+    "actionObjectSchema": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "object" } }
+    },
     "icon": {
       "type": "string",
       "minLength": 1,
