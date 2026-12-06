@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const packaged = new URL('../.acde/backend/src/server.js', import.meta.url)
 const { default: app } = await import(existsSync(packaged) ? packaged.href : '../src/server.js')
@@ -28,6 +31,7 @@ if (reopen) {
     assert.equal((await file.arrayBuffer()).byteLength, 128)
   }
   assert.deepEqual((await json('/api/bookmarks/' + item.id)).items, [{ seconds: 2, note: '转场参考' }])
+  assert.deepEqual((await json('/api/bookmark-search?q=' + encodeURIComponent('转场'))).items.map((match) => match.item.id), [item.id])
   console.log('The setting, files and bookmark survived a backend restart.')
 } else {
   assert.deepEqual(await json('/api/preferences'), { format: 'auto' })
@@ -58,5 +62,38 @@ const history = (await json('/api/history')).items
 assert.equal(history.length, reopen ? 4 : 2)
 assert.equal(history.find(({ id }) => id === videoId).name, 'media.mp4')
 assert.equal(history.find(({ id }) => id === audioId).name, 'media.mp3')
-await json('/api/bookmarks/' + videoId, { seconds: 2, note: '转场参考' })
+await json('/api/bookmarks/' + videoId, { seconds: 2, note: reopen ? '开场参考' : '转场参考' })
 assert.equal((await request('/api/bookmarks/' + videoId, { seconds: -1, note: '无效' })).status, 400)
+const hits = (await json('/api/bookmark-search?q=' + encodeURIComponent('参考'))).items
+assert.equal(hits.length, reopen ? 2 : 1)
+assert.ok(hits.some(({ item, seconds }) => item.id === videoId && seconds === 2))
+
+const audit = (await json('/api/library-audit')).items
+assert.deepEqual(audit.find(({ item }) => item.id === videoId), {
+  item: history.find(({ id }) => id === videoId), state: 'readable', video: true, audio: true,
+})
+assert.equal(audit.find(({ item }) => item.id === audioId).video, false)
+assert.equal(audit.find(({ item }) => item.id === audioId).audio, true)
+
+if (reopen) {
+  const root = join(process.env.ACDE_APP_DATA, 'downloads')
+  const original = join(root, videoId, 'media.mp4')
+  const fixtures = Object.fromEntries(await Promise.all(['silent', 'missing', 'unreadable'].map(async (kind) => {
+    const id = crypto.randomUUID()
+    const folder = join(root, id)
+    await mkdir(folder)
+    const item = { id, title: kind, name: 'media.mp4', createdAt: new Date().toISOString() }
+    await Bun.write(join(folder, 'info.json'), JSON.stringify(item))
+    return [kind, join(folder, item.name)]
+  })))
+  const bin = fileURLToPath(new URL(existsSync(packaged) ? '../.acde/web/vendor/ffmpeg' : '../public/vendor/ffmpeg', import.meta.url))
+  const encoded = Bun.spawnSync([bin, '-v', 'error', '-i', original, '-an', '-c:v', 'copy', fixtures.silent])
+  assert.equal(encoded.exitCode, 0, encoded.stderr.toString())
+  await Bun.write(fixtures.unreadable, 'test fixture without media streams')
+  const findings = Object.fromEntries((await json('/api/library-audit')).items.map((result) => [result.item.title, result]))
+  assert.equal(findings.silent.video, true)
+  assert.equal(findings.silent.audio, false)
+  assert.equal(findings.missing.state, 'missing')
+  assert.equal(findings.unreadable.state, 'unreadable')
+  console.log('Media audit distinguished silent, missing and unreadable files.')
+}

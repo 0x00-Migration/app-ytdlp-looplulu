@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { extname } from 'node:path'
-import { findItem, findJob, formatSelectionPattern, idPattern, inspect, listBookmarks, listItems, parseUrl, preferredFormat, saveBookmark, savePreferredFormat, startDownload } from './media.js'
+import { auditLibrary, findItem, findJob, formatSelectionPattern, idPattern, inspect, listBookmarks, listItems, parseUrl, preferredFormat, saveBookmark, savePreferredFormat, searchBookmarks, startDownload } from './media.js'
 
 const types = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
@@ -13,7 +13,7 @@ const failure = (status, error) => Response.json({ error }, { status })
 async function openFile(id, request, save) {
   const found = await findItem(id)
   if (!found) return failure(404, '文件不存在。')
-  const { item, path } = found
+  const { item, path, size } = found
   const extension = extname(item.name).toLowerCase()
   const headers = new Headers({
     'Content-Type': types[extension] ?? 'application/octet-stream',
@@ -26,7 +26,7 @@ async function openFile(id, request, save) {
     headers.set('Content-Disposition', 'attachment; filename="' + item.name + '"; filename*=UTF-8\'\'' + encoded)
   }
 
-  const length = item.bytes
+  const length = size
   let start = 0
   let end = length - 1
   const range = request.headers.get('range')
@@ -87,6 +87,14 @@ export default {
       if (request.method === 'GET' && path === '/api/history') {
         return Response.json({ items: await listItems() })
       }
+      if (request.method === 'GET' && path === '/api/bookmark-search') {
+        const query = address.searchParams.get('q')?.trim()
+        if (!query || query.length > 120) return failure(400, '请输入 120 字以内的书签关键词。')
+        return Response.json({ items: await searchBookmarks(query) })
+      }
+      if (request.method === 'GET' && path === '/api/library-audit') {
+        return Response.json({ items: await auditLibrary() })
+      }
       if (path === '/api/preferences') {
         if (request.method === 'GET') return Response.json({ format: await preferredFormat() })
         if (request.method === 'POST') {
@@ -101,7 +109,7 @@ export default {
       if (api === 'api' && !extra && idPattern.test(id ?? '')) {
         if (resource === 'bookmarks' && ['GET', 'POST'].includes(request.method)) {
           const found = await findItem(id)
-          if (!found || !types[extname(found.item.name)]?.startsWith('video/')) {
+          if (!found || !types[extname(found.item.name).toLowerCase()]?.startsWith('video/')) {
             return failure(404, '没有找到可添加书签的视频。')
           }
           if (request.method === 'GET') return Response.json({ items: await listBookmarks(id) })

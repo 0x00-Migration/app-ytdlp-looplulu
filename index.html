@@ -34,6 +34,24 @@
     </section>
     <section id="history" aria-labelledby="history-title">
       <h2 id="history-title">下载历史</h2>
+      <details id="bookmark-search">
+        <summary>跨视频搜索书签</summary>
+        <form id="search-form">
+          <label for="search-term">片段备注关键词</label>
+          <div class="input-row">
+            <input id="search-term" type="search" maxlength="120" required>
+            <button type="submit">搜索书签</button>
+          </div>
+        </form>
+        <p id="search-status" role="status"></p>
+        <ul id="search-results" aria-label="书签搜索结果"></ul>
+      </details>
+      <details id="library-audit">
+        <summary>检查素材是否可用</summary>
+        <button id="audit-start" type="button">检查全部下载</button>
+        <p id="audit-status" role="status"></p>
+        <ul id="audit-results" aria-label="素材检查结果"></ul>
+      </details>
       <p id="history-status" role="status">正在读取历史…</p>
       <ul id="history-items"></ul>
       <div id="preview" hidden>

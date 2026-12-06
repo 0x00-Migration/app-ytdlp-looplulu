@@ -14,6 +14,7 @@ const assets = ['../web/', '../../web/', '../public/']
   .find((path) => existsSync(new URL('vendor/yt-dlp', path)))
   ?? new URL('../public/', import.meta.url)
 const executable = fileURLToPath(new URL('vendor/yt-dlp', assets))
+const ffprobe = fileURLToPath(new URL('vendor/ffprobe', assets))
 const ffmpegDir = dirname(executable)
 const library = join(process.env.ACDE_APP_DATA || join(homedir(), '.local', 'share', 'ytdlp-looplulu'), 'downloads')
 const common = ['--ignore-config', '--no-playlist', '--playlist-items', '1', '--no-cache-dir', '--socket-timeout', '15']
@@ -143,22 +144,30 @@ export function findJob(id) {
   return latestJob?.id === id ? latestJob : null
 }
 
-export async function findItem(id) {
+async function readRecord(id) {
   if (!idPattern.test(id)) return null
   const root = join(library, id)
   try {
     const item = JSON.parse(await readFile(join(root, 'info.json'), 'utf8'))
     if (item.id !== id || !filePattern.test(item.name)) return null
-    const path = join(root, item.name)
-    const file = await stat(path)
-    return file.isFile() ? { item, path } : null
+    return { item, path: join(root, item.name) }
   } catch (error) {
     if (error.code === 'ENOENT' || error instanceof SyntaxError) return null
     throw error
   }
 }
 
-export async function listItems() {
+export async function findItem(id) {
+  const record = await readRecord(id)
+  if (!record) return null
+  const file = await stat(record.path).catch((error) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  return file?.isFile() && file.size > 0 ? { ...record, size: file.size } : null
+}
+
+async function listRecords(read) {
   let folders
   try {
     folders = await readdir(library)
@@ -166,9 +175,42 @@ export async function listItems() {
     if (error.code === 'ENOENT') return []
     throw error
   }
-  const saved = await Promise.all(folders.map(findItem))
-  return saved.filter(Boolean).map(({ item }) => item)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const saved = await Promise.all(folders.map(read))
+  return saved.filter(Boolean).sort((a, b) =>
+    b.item.createdAt.localeCompare(a.item.createdAt) || a.item.id.localeCompare(b.item.id))
+}
+
+export async function listItems() {
+  return (await listRecords(findItem)).map(({ item }) => item)
+}
+
+async function auditRecord({ item, path }) {
+  try {
+    const file = await stat(path)
+    if (!file.isFile() || file.size === 0) return { item, state: 'unreadable' }
+    const { stdout } = await run(ffprobe, [
+      '-v', 'error', '-protocol_whitelist', 'file',
+      '-format_whitelist', 'mov,matroska,webm,mp3,ogg,wav,aac,flac,mpegts,avi,flv,asf',
+      '-show_entries', 'stream=codec_type:stream_disposition=attached_pic', '-of', 'json', path,
+    ], { timeout: 5000, maxBuffer: 1024 * 1024 })
+    const { streams = [] } = JSON.parse(stdout)
+    const video = streams.some((stream) => stream.codec_type === 'video' && !stream.disposition?.attached_pic)
+    const audio = streams.some((stream) => stream.codec_type === 'audio')
+    return { item, state: video || audio ? 'readable' : 'unreadable', video, audio }
+  } catch (error) {
+    if (error.code === 'ENOENT' && error.path !== ffprobe) return { item, state: 'missing' }
+    if (['ENOENT', 'EACCES'].includes(error.code) && error.path === ffprobe) throw new Error('媒体检查组件未就绪。')
+    return { item, state: 'unreadable' }
+  }
+}
+
+export async function auditLibrary() {
+  const records = await listRecords(readRecord)
+  const result = []
+  for (let index = 0; index < records.length; index += 4) {
+    result.push(...await Promise.all(records.slice(index, index + 4).map(auditRecord)))
+  }
+  return result
 }
 
 export async function listBookmarks(id) {
@@ -193,6 +235,19 @@ export async function saveBookmark(id, bookmark) {
   } finally {
     await rm(temp, { force: true }).catch(() => {})
   }
+}
+
+export async function searchBookmarks(query) {
+  const term = query.normalize('NFKC').toLowerCase()
+  const matches = []
+  for (const item of await listItems()) {
+    for (const bookmark of await listBookmarks(item.id)) {
+      if (bookmark.note.normalize('NFKC').toLowerCase().includes(term)) {
+        matches.push({ item, ...bookmark })
+      }
+    }
+  }
+  return matches
 }
 
 export async function preferredFormat() {

@@ -28,11 +28,19 @@ const bookmarkStatus = document.querySelector('#bookmark-status')
 const bookmarkList = document.querySelector('#bookmark-list')
 const preferred = document.querySelector('#preferred-format')
 const preferenceStatus = document.querySelector('#preference-status')
+const searchForm = document.querySelector('#search-form')
+const searchTerm = document.querySelector('#search-term')
+const searchStatus = document.querySelector('#search-status')
+const searchResults = document.querySelector('#search-results')
+const auditStart = document.querySelector('#audit-start')
+const auditStatus = document.querySelector('#audit-status')
+const auditResults = document.querySelector('#audit-results')
 
 let inspected
 let active = false
 let currentPlayer
 let currentItem
+let initialPosition
 let preference = 'auto'
 
 async function getJson(url, body, signal) {
@@ -111,9 +119,9 @@ async function runDownload(audioOnly) {
       if (percent !== null) progress.value = percent
       transferStatus.textContent = text
     })
+    await refreshHistory()
     progress.value = 100
     transferStatus.textContent = audioOnly ? 'MP3 已保存到下载历史。' : '下载完成，已保存到下载历史。'
-    await refreshHistory()
   } catch (error) {
     progress.hidden = true
     transferStatus.textContent = error instanceof TypeError ? '无法读取进度，请查看下载历史。' : error.message
@@ -159,9 +167,10 @@ void import(/* @vite-ignore */ actionsModule).then(({ actions }) => {
   }))
 }, () => {})
 
-function openPreview(item) {
+function openPreview(item, seekTo) {
   currentPlayer = null
   currentItem = item
+  initialPosition = seekTo
   for (const media of [player, playerAudio]) {
     media.pause()
     media.removeAttribute('src')
@@ -217,6 +226,10 @@ async function refreshBookmarks(item) {
 player.addEventListener('loadedmetadata', () => {
   if (currentPlayer !== player || !Number.isFinite(player.duration)) return
   position.max = player.duration
+  if (initialPosition !== undefined) {
+    player.currentTime = Math.min(initialPosition, player.duration)
+    initialPosition = undefined
+  }
   position.disabled = bookmarkButton.disabled = false
 })
 player.addEventListener('timeupdate', () => {
@@ -285,10 +298,10 @@ async function saveCopy(item, url) {
 async function refreshHistory() {
   try {
     const data = await getJson('/api/history')
-    const entries = data.items.map((item) => {
+    const entries = data.items.map((item, index) => {
       const row = document.createElement('li')
       const label = document.createElement('span')
-      label.textContent = item.title + ' · ' + item.name.split('.').at(-1).toUpperCase()
+      label.textContent = historyLabel(item) + ' · 第 ' + (data.items.length - index) + ' 条'
       const open = document.createElement('button')
       open.type = 'button'
       open.textContent = '打开文件'
@@ -314,6 +327,69 @@ async function refreshHistory() {
     historyStatus.textContent = '无法读取下载历史，请重开窗口后再试。'
   }
 }
+function historyLabel(item) {
+  return item.title + ' · ' + item.name.split('.').at(-1).toUpperCase()
+    + ' · ' + new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })
+}
+
+searchForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const query = searchTerm.value.trim()
+  if (!query) return
+  const button = searchForm.querySelector('button')
+  button.disabled = searchTerm.disabled = true
+  searchStatus.textContent = '正在搜索书签…'
+  searchResults.replaceChildren()
+  try {
+    const { items } = await getJson('/api/bookmark-search?q=' + encodeURIComponent(query))
+    searchResults.replaceChildren(...items.map(({ item, seconds, note }) => {
+      const row = document.createElement('li')
+      const open = document.createElement('button')
+      open.type = 'button'
+      open.textContent = timeLabel(seconds) + ' · ' + note + ' · ' + historyLabel(item)
+      open.addEventListener('click', () => openPreview(item, seconds))
+      row.append(open)
+      return row
+    }))
+    searchStatus.textContent = items.length ? '找到 ' + items.length + ' 条书签。' : '没有匹配的书签。'
+  } catch (error) {
+    searchStatus.textContent = error.message
+  } finally {
+    button.disabled = searchTerm.disabled = false
+  }
+})
+
+auditStart.addEventListener('click', async () => {
+  auditStart.disabled = true
+  auditStatus.textContent = '正在检查本机素材…'
+  auditResults.replaceChildren()
+  try {
+    const { items } = await getJson('/api/library-audit')
+    let problems = 0
+    auditResults.replaceChildren(...items.map(({ item, state, video, audio }) => {
+      const row = document.createElement('li')
+      const status = state === 'missing' ? '文件缺失' : state === 'unreadable' ? '无法读取'
+        : video && audio ? '有画面和声音' : video ? '仅画面' : '仅音频'
+      if (state !== 'readable' || (video && !audio)) problems++
+      row.textContent = historyLabel(item) + ' · ' + status
+      if (state === 'readable') {
+        const open = document.createElement('button')
+        open.type = 'button'
+        open.textContent = '打开 ' + historyLabel(item)
+        open.addEventListener('click', () => openPreview(item))
+        row.append(document.createElement('br'), open)
+      }
+      return row
+    }))
+    auditStatus.textContent = items.length
+      ? '检查了 ' + items.length + ' 份素材，' + problems + ' 份缺失、无法读取或仅有画面。'
+      : '没有已下载的素材。'
+  } catch {
+    auditStatus.textContent = '无法完成素材检查。'
+  } finally {
+    auditStart.disabled = false
+  }
+})
 async function loadPreferences() {
   try {
     const { format } = await getJson('/api/preferences')

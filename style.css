@@ -38,6 +38,19 @@ progress { width: 100%; accent-color: #164b39; }
 #bookmark-list { padding: 0; list-style: none; }
 #bookmark-list li + li { margin-top: 6px; }
 #bookmark-list button { text-align: left; overflow-wrap: anywhere; }
+#bookmark-search { margin-bottom: 12px; }
+#bookmark-search form { padding: 10px 0 0; border: 0; }
+#bookmark-search summary { cursor: pointer; }
+#search-status:empty, #search-results:empty { display: none; }
+#search-results { padding: 0; list-style: none; }
+#search-results li + li { margin-top: 6px; }
+#search-results button { text-align: left; overflow-wrap: anywhere; }
+#library-audit { margin-bottom: 12px; }
+#library-audit summary { cursor: pointer; }
+#audit-start { margin-top: 8px; }
+#audit-status:empty, #audit-results:empty { display: none; }
+#audit-results { padding-left: 20px; overflow-wrap: anywhere; }
+#audit-results button { margin: 4px 0 8px; padding: 3px 8px; }
 #preferences { margin-top: 14px; }
 #preferences label { margin-top: 10px; }
 #preferences summary { cursor: pointer; }
